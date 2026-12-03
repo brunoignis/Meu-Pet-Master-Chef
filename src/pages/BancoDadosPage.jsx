@@ -15,7 +15,9 @@ import {
   AlertTriangle,
   FileSpreadsheet,
   Download,
-  Upload
+  Upload,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { db, CATEGORIAS_INGREDIENTES, NUTRIENTES_PADRAO } from '../db/database';
 import { comprimirImagem } from '../utils/imageHelper';
@@ -28,9 +30,11 @@ import {
 const SUBABAS = [
   { id: 'tutores', label: 'Tutores', icon: Users },
   { id: 'animais', label: 'Animais', icon: PawPrint },
-  { id: 'ingredientes', label: 'Ingredientes', icon: Beef },
+  { id: 'ingredientes', label: 'Alimentos', icon: Beef },
   { id: 'suplementos', label: 'Suplementos', icon: Pill }
 ];
+
+const GRUPOS_NUTRIENTES = ['Centesimal', 'Minerais', 'Vitaminas', 'Ácidos Graxos'];
 
 export default function BancoDadosPage() {
   const [abaAtiva, setAbaAtiva] = useState('tutores');
@@ -71,7 +75,7 @@ export default function BancoDadosPage() {
       const r = await importarBancoExcel(file, { atualizarExistentes });
       alert(
         `Importação concluída!\n\n` +
-          `Ingredientes: ${r.ingAdicionados} novo(s), ${r.ingAtualizados} atualizado(s), ${r.ingIgnorados} ignorado(s).\n` +
+          `Alimentos: ${r.ingAdicionados} novo(s), ${r.ingAtualizados} atualizado(s), ${r.ingIgnorados} ignorado(s).\n` +
           `Suplementos: ${r.supAdicionados} novo(s), ${r.supAtualizados} atualizado(s), ${r.supIgnorados} ignorado(s).`
       );
     } catch (err) {
@@ -139,7 +143,7 @@ export default function BancoDadosPage() {
         })}
       </div>
 
-      {/* Painel Importar / Exportar Excel em Lote (Ingredientes e Suplementos) */}
+      {/* Painel Importar / Exportar Excel em Lote */}
       {(abaAtiva === 'ingredientes' || abaAtiva === 'suplementos') && (
         <div className="bg-white/95 rounded-2xl p-3 shadow-sm border border-chef-100 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -210,7 +214,7 @@ export default function BancoDadosPage() {
         </button>
       </div>
 
-      {/* Filtro por categoria apenas para Ingredientes */}
+      {/* Filtro por categorias TACO */}
       {abaAtiva === 'ingredientes' && (
         <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           <button
@@ -239,17 +243,14 @@ export default function BancoDadosPage() {
         </div>
       )}
 
-      {/* LISTAGEM: TUTORES */}
+      {/* TUTORES */}
       {abaAtiva === 'tutores' && (
         <div className="space-y-2.5">
           {tutoresFiltrados.length === 0 && (
             <EmptyCard texto="Nenhum tutor cadastrado. Toque em '+ Novo' para adicionar." />
           )}
           {tutoresFiltrados.map((t) => (
-            <div
-              key={t.id}
-              className="bg-white/95 rounded-2xl p-3.5 shadow-sm border border-chef-100 flex items-center gap-3"
-            >
+            <div key={t.id} className="bg-white/95 rounded-2xl p-3.5 shadow-sm border border-chef-100 flex items-center gap-3">
               {t.foto ? (
                 <img src={t.foto} alt={t.nome} className="w-14 h-14 rounded-full object-cover border-2 border-chef-200" />
               ) : (
@@ -263,16 +264,10 @@ export default function BancoDadosPage() {
                 {t.email && <p className="text-xs text-chef-500 truncate">{t.email}</p>}
               </div>
               <div className="flex gap-1">
-                <button
-                  onClick={() => abrirEditar('tutores', t)}
-                  className="p-2 text-chef-600 hover:bg-chef-50 rounded-lg"
-                >
+                <button onClick={() => abrirEditar('tutores', t)} className="p-2 text-chef-600 hover:bg-chef-50 rounded-lg">
                   <Pencil className="w-4 h-4" />
                 </button>
-                <button
-                  onClick={() => excluirItem('tutores', t.id, t.nome)}
-                  className="p-2 text-tomato hover:bg-red-50 rounded-lg"
-                >
+                <button onClick={() => excluirItem('tutores', t.id, t.nome)} className="p-2 text-tomato hover:bg-red-50 rounded-lg">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -281,17 +276,14 @@ export default function BancoDadosPage() {
         </div>
       )}
 
-      {/* LISTAGEM: ANIMAIS */}
+      {/* ANIMAIS */}
       {abaAtiva === 'animais' && (
         <div className="space-y-2.5">
           {animaisFiltrados.length === 0 && (
             <EmptyCard texto="Nenhum animal cadastrado. Cadastre os pets e vincule aos tutores." />
           )}
           {animaisFiltrados.map((a) => (
-            <div
-              key={a.id}
-              className="bg-white/95 rounded-2xl p-3.5 shadow-sm border border-chef-100 flex items-center gap-3"
-            >
+            <div key={a.id} className="bg-white/95 rounded-2xl p-3.5 shadow-sm border border-chef-100 flex items-center gap-3">
               {a.foto ? (
                 <img src={a.foto} alt={a.nome} className="w-14 h-14 rounded-2xl object-cover border-2 border-chef-200" />
               ) : (
@@ -308,16 +300,10 @@ export default function BancoDadosPage() {
                 <p className="text-xs text-chef-500 truncate">Tutor: {nomeTutor(a.tutorId)}</p>
               </div>
               <div className="flex gap-1">
-                <button
-                  onClick={() => abrirEditar('animais', a)}
-                  className="p-2 text-chef-600 hover:bg-chef-50 rounded-lg"
-                >
+                <button onClick={() => abrirEditar('animais', a)} className="p-2 text-chef-600 hover:bg-chef-50 rounded-lg">
                   <Pencil className="w-4 h-4" />
                 </button>
-                <button
-                  onClick={() => excluirItem('animais', a.id, a.nome)}
-                  className="p-2 text-tomato hover:bg-red-50 rounded-lg"
-                >
+                <button onClick={() => excluirItem('animais', a.id, a.nome)} className="p-2 text-tomato hover:bg-red-50 rounded-lg">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
@@ -326,21 +312,18 @@ export default function BancoDadosPage() {
         </div>
       )}
 
-      {/* LISTAGEM: INGREDIENTES */}
+      {/* ALIMENTOS (TACO) */}
       {abaAtiva === 'ingredientes' && (
         <div className="space-y-2.5">
-          {ingredientesFiltrados.length === 0 && <EmptyCard texto="Nenhum ingrediente encontrado." />}
+          {ingredientesFiltrados.length === 0 && <EmptyCard texto="Nenhum alimento encontrado." />}
           {ingredientesFiltrados.map((ing) => {
             const cat = CATEGORIAS_INGREDIENTES.find((c) => c.id === ing.categoria);
             return (
-              <div
-                key={ing.id}
-                className="bg-white/95 rounded-2xl p-3.5 shadow-sm border border-chef-100 flex items-center gap-3"
-              >
+              <div key={ing.id} className="bg-white/95 rounded-2xl p-3.5 shadow-sm border border-chef-100 flex items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-bold text-chef-900">{ing.nome}</h3>
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${cat?.cor || ''}`}>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${cat?.cor || 'bg-chef-50 text-chef-700'}`}>
                       {cat?.label || ing.categoria}
                     </span>
                   </div>
@@ -359,16 +342,10 @@ export default function BancoDadosPage() {
                   </div>
                 </div>
                 <div className="flex gap-1">
-                  <button
-                    onClick={() => abrirEditar('ingredientes', ing)}
-                    className="p-2 text-chef-600 hover:bg-chef-50 rounded-lg"
-                  >
+                  <button onClick={() => abrirEditar('ingredientes', ing)} className="p-2 text-chef-600 hover:bg-chef-50 rounded-lg">
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button
-                    onClick={() => excluirItem('ingredientes', ing.id, ing.nome)}
-                    className="p-2 text-tomato hover:bg-red-50 rounded-lg"
-                  >
+                  <button onClick={() => excluirItem('ingredientes', ing.id, ing.nome)} className="p-2 text-tomato hover:bg-red-50 rounded-lg">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
@@ -378,7 +355,7 @@ export default function BancoDadosPage() {
         </div>
       )}
 
-      {/* LISTAGEM: SUPLEMENTOS */}
+      {/* SUPLEMENTOS */}
       {abaAtiva === 'suplementos' && (
         <div className="space-y-2.5">
           {suplementosFiltrados.length === 0 && (
@@ -387,16 +364,9 @@ export default function BancoDadosPage() {
           {suplementosFiltrados.map((s) => {
             const vencido = s.validade && new Date(`${s.validade}T00:00:00`) < new Date(new Date().toDateString());
             return (
-              <div
-                key={s.id}
-                className="bg-white/95 rounded-2xl p-3.5 shadow-sm border border-chef-100 flex items-center gap-3"
-              >
+              <div key={s.id} className="bg-white/95 rounded-2xl p-3.5 shadow-sm border border-chef-100 flex items-center gap-3">
                 {s.fotos?.[0] ? (
-                  <img
-                    src={s.fotos[0]}
-                    alt={s.nome}
-                    className="w-14 h-14 rounded-xl object-cover border border-chef-200"
-                  />
+                  <img src={s.fotos[0]} alt={s.nome} className="w-14 h-14 rounded-xl object-cover border border-chef-200" />
                 ) : (
                   <div className="w-14 h-14 rounded-xl bg-chef-100 text-chef-600 flex items-center justify-center shrink-0">
                     <Pill className="w-6 h-6" />
@@ -417,16 +387,10 @@ export default function BancoDadosPage() {
                   </div>
                 </div>
                 <div className="flex gap-1">
-                  <button
-                    onClick={() => abrirEditar('suplementos', s)}
-                    className="p-2 text-chef-600 hover:bg-chef-50 rounded-lg"
-                  >
+                  <button onClick={() => abrirEditar('suplementos', s)} className="p-2 text-chef-600 hover:bg-chef-50 rounded-lg">
                     <Pencil className="w-4 h-4" />
                   </button>
-                  <button
-                    onClick={() => excluirItem('suplementos', s.id, s.nome)}
-                    className="p-2 text-tomato hover:bg-red-50 rounded-lg"
-                  >
+                  <button onClick={() => excluirItem('suplementos', s.id, s.nome)} className="p-2 text-tomato hover:bg-red-50 rounded-lg">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
@@ -508,22 +472,16 @@ function ModalTutor({ item, onClose }) {
           <div className="flex-1 space-y-1">
             <p className="text-xs text-chef-600">Toque no círculo para escolher ou tirar foto do tutor.</p>
             {form.foto && (
-              <button
-                type="button"
-                onClick={() => setForm((p) => ({ ...p, foto: '' }))}
-                className="text-xs text-tomato font-semibold"
-              >
+              <button type="button" onClick={() => setForm((p) => ({ ...p, foto: '' }))} className="text-xs text-tomato font-semibold">
                 Remover foto
               </button>
             )}
           </div>
         </div>
-
         <Campo label="Nome completo *" value={form.nome} onChange={(v) => setForm({ ...form, nome: v })} required />
         <Campo label="Telefone / WhatsApp" value={form.telefone} onChange={(v) => setForm({ ...form, telefone: v })} />
         <Campo label="E-mail" type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} />
         <CampoTexto label="Observações" value={form.observacoes} onChange={(v) => setForm({ ...form, observacoes: v })} />
-
         <button type="submit" className="w-full py-3 bg-chef-500 hover:bg-chef-600 text-white font-bold rounded-xl shadow">
           Salvar Tutor
         </button>
@@ -578,23 +536,16 @@ function ModalAnimal({ item, tutores, onClose }) {
             >
               <option value="">-- Selecione um tutor --</option>
               {tutores.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.nome}
-                </option>
+                <option key={t.id} value={t.id}>{t.nome}</option>
               ))}
             </select>
           </div>
         </div>
-
         <Campo label="Nome do Pet *" value={form.nome} onChange={(v) => setForm({ ...form, nome: v })} required />
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block text-xs font-bold text-chef-700 mb-1">Espécie</label>
-            <select
-              value={form.especie}
-              onChange={(e) => setForm({ ...form, especie: e.target.value })}
-              className="w-full px-3 py-2 border border-chef-200 rounded-xl text-sm bg-white"
-            >
+            <select value={form.especie} onChange={(e) => setForm({ ...form, especie: e.target.value })} className="w-full px-3 py-2 border border-chef-200 rounded-xl text-sm bg-white">
               <option value="Cão">Cão</option>
               <option value="Gato">Gato</option>
               <option value="Outro">Outro</option>
@@ -602,23 +553,17 @@ function ModalAnimal({ item, tutores, onClose }) {
           </div>
           <div>
             <label className="block text-xs font-bold text-chef-700 mb-1">Sexo</label>
-            <select
-              value={form.sexo}
-              onChange={(e) => setForm({ ...form, sexo: e.target.value })}
-              className="w-full px-3 py-2 border border-chef-200 rounded-xl text-sm bg-white"
-            >
+            <select value={form.sexo} onChange={(e) => setForm({ ...form, sexo: e.target.value })} className="w-full px-3 py-2 border border-chef-200 rounded-xl text-sm bg-white">
               <option value="Macho">Macho</option>
               <option value="Fêmea">Fêmea</option>
             </select>
           </div>
         </div>
-
         <div className="grid grid-cols-3 gap-2">
           <Campo label="Idade" placeholder="Ex: 3 anos" value={form.idade} onChange={(v) => setForm({ ...form, idade: v })} />
           <Campo label="Peso (kg)" type="number" step="0.1" value={form.pesoKg} onChange={(v) => setForm({ ...form, pesoKg: v })} />
           <Campo label="Raça" value={form.raca} onChange={(v) => setForm({ ...form, raca: v })} />
         </div>
-
         <button type="submit" className="w-full py-3 bg-chef-500 hover:bg-chef-600 text-white font-bold rounded-xl shadow">
           Salvar Animal
         </button>
@@ -627,14 +572,15 @@ function ModalAnimal({ item, tutores, onClose }) {
   );
 }
 
-/* ---------- MODAL INGREDIENTE ---------- */
+/* ---------- MODAL ALIMENTO TACO (48 NUTRIENTES EM SEÇÕES) ---------- */
 function ModalIngrediente({ item, onClose }) {
   const vazioNutr = {};
   NUTRIENTES_PADRAO.forEach((n) => (vazioNutr[n.key] = ''));
 
+  const [grupoAberto, setGrupoAberto] = useState('Centesimal');
   const [form, setForm] = useState(() => {
     if (!item) {
-      return { nome: '', categoria: 'carne_desossada', dadosCompletos: true, nutrientes100g: vazioNutr };
+      return { nome: '', categoria: 'carnes', dadosCompletos: true, nutrientes100g: vazioNutr };
     }
     const carregado = { ...vazioNutr };
     NUTRIENTES_PADRAO.forEach((n) => {
@@ -658,7 +604,7 @@ function ModalIngrediente({ item, onClose }) {
     NUTRIENTES_PADRAO.forEach((n) => {
       const bruto = form.nutrientes100g[n.key];
       if (bruto === '' || bruto === null || bruto === undefined) {
-        nutrLimpo[n.key] = null; // mantém campo em branco!
+        nutrLimpo[n.key] = null;
       } else {
         const parsed = parseFloat(bruto);
         nutrLimpo[n.key] = Number.isFinite(parsed) ? parsed : null;
@@ -678,21 +624,19 @@ function ModalIngrediente({ item, onClose }) {
   };
 
   return (
-    <ModalWrapper titulo={item ? 'Editar Ingrediente' : 'Novo Ingrediente'} onClose={onClose}>
+    <ModalWrapper titulo={item ? 'Editar Alimento' : 'Novo Alimento (100g)'} onClose={onClose}>
       <form onSubmit={salvar} className="space-y-3">
-        <Campo label="Nome do alimento *" value={form.nome} onChange={(v) => setForm({ ...form, nome: v })} required />
+        <Campo label="Descrição do alimento *" value={form.nome} onChange={(v) => setForm({ ...form, nome: v })} required />
 
         <div>
-          <label className="block text-xs font-bold text-chef-700 mb-1">Grupo de Alimento</label>
+          <label className="block text-xs font-bold text-chef-700 mb-1">Categoria (Tabela TACO)</label>
           <select
             value={form.categoria}
             onChange={(e) => setForm({ ...form, categoria: e.target.value })}
             className="w-full px-3 py-2.5 border border-chef-200 rounded-xl text-sm bg-white"
           >
             {CATEGORIAS_INGREDIENTES.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.label}
-              </option>
+              <option key={c.id} value={c.id}>{c.label}</option>
             ))}
           </select>
         </div>
@@ -710,28 +654,43 @@ function ModalIngrediente({ item, onClose }) {
         </label>
 
         {form.dadosCompletos && (
-          <div className="bg-chef-50/70 p-3 rounded-2xl border border-chef-100 space-y-2">
-            <p className="text-xs font-bold text-chef-700">
-              Tabela Nutricional em 100g (deixe em branco o que não se aplicar):
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {NUTRIENTES_PADRAO.map((n) => (
-                <Campo
-                  key={n.key}
-                  label={`${n.label} (${n.unidade})`}
-                  type="number"
-                  step="0.001"
-                  placeholder="em branco"
-                  value={form.nutrientes100g[n.key]}
-                  onChange={(v) => atualizarNutr(n.key, v)}
-                />
-              ))}
-            </div>
+          <div className="space-y-2">
+            {GRUPOS_NUTRIENTES.map((grupo) => {
+              const aberto = grupoAberto === grupo;
+              const lista = NUTRIENTES_PADRAO.filter((n) => n.grupo === grupo);
+              return (
+                <div key={grupo} className="border border-chef-200 rounded-2xl overflow-hidden bg-chef-50/40">
+                  <button
+                    type="button"
+                    onClick={() => setGrupoAberto(aberto ? '' : grupo)}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between bg-chef-100/70 text-xs font-extrabold text-chef-900"
+                  >
+                    <span>{grupo} ({lista.length} itens — por 100g)</span>
+                    {aberto ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                  </button>
+                  {aberto && (
+                    <div className="p-3 grid grid-cols-2 gap-2">
+                      {lista.map((n) => (
+                        <Campo
+                          key={n.key}
+                          label={`${n.label} (${n.unidade})`}
+                          type="number"
+                          step="0.001"
+                          placeholder="em branco"
+                          value={form.nutrientes100g[n.key]}
+                          onChange={(v) => atualizarNutr(n.key, v)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 
         <button type="submit" className="w-full py-3 bg-chef-500 hover:bg-chef-600 text-white font-bold rounded-xl shadow">
-          Salvar Ingrediente
+          Salvar Alimento
         </button>
       </form>
     </ModalWrapper>
@@ -814,11 +773,7 @@ function ModalSuplemento({ item, onClose }) {
             {(form.fotos || []).map((src, idx) => (
               <div key={idx} className="relative w-16 h-16">
                 <img src={src} alt="Sup" className="w-16 h-16 rounded-xl object-cover border border-chef-200" />
-                <button
-                  type="button"
-                  onClick={() => removerFoto(idx)}
-                  className="absolute -top-1.5 -right-1.5 bg-tomato text-white rounded-full p-0.5 shadow"
-                >
+                <button type="button" onClick={() => removerFoto(idx)} className="absolute -top-1.5 -right-1.5 bg-tomato text-white rounded-full p-0.5 shadow">
                   <X className="w-3 h-3" />
                 </button>
               </div>
@@ -840,28 +795,9 @@ function ModalSuplemento({ item, onClose }) {
           </div>
           {(form.substancias || []).map((sub, idx) => (
             <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
-              <input
-                type="text"
-                placeholder="Substância"
-                value={sub.nome}
-                onChange={(e) => editSubstancia(idx, 'nome', e.target.value)}
-                className="col-span-5 px-2.5 py-1.5 bg-white border border-chef-200 rounded-lg text-xs"
-              />
-              <input
-                type="number"
-                step="0.001"
-                placeholder="Qtd"
-                value={sub.quantidade}
-                onChange={(e) => editSubstancia(idx, 'quantidade', e.target.value)}
-                className="col-span-3 px-2 py-1.5 bg-white border border-chef-200 rounded-lg text-xs"
-              />
-              <input
-                type="text"
-                placeholder="Unid"
-                value={sub.unidade}
-                onChange={(e) => editSubstancia(idx, 'unidade', e.target.value)}
-                className="col-span-3 px-2 py-1.5 bg-white border border-chef-200 rounded-lg text-xs"
-              />
+              <input type="text" placeholder="Substância" value={sub.nome} onChange={(e) => editSubstancia(idx, 'nome', e.target.value)} className="col-span-5 px-2.5 py-1.5 bg-white border border-chef-200 rounded-lg text-xs" />
+              <input type="number" step="0.001" placeholder="Qtd" value={sub.quantidade} onChange={(e) => editSubstancia(idx, 'quantidade', e.target.value)} className="col-span-3 px-2 py-1.5 bg-white border border-chef-200 rounded-lg text-xs" />
+              <input type="text" placeholder="Unid" value={sub.unidade} onChange={(e) => editSubstancia(idx, 'unidade', e.target.value)} className="col-span-3 px-2 py-1.5 bg-white border border-chef-200 rounded-lg text-xs" />
               <button type="button" onClick={() => removerSubstancia(idx)} className="col-span-1 text-tomato flex justify-center">
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -880,7 +816,7 @@ function ModalSuplemento({ item, onClose }) {
 function Campo({ label, value, onChange, type = 'text', placeholder = '', required = false, step }) {
   return (
     <div>
-      <label className="block text-xs font-bold text-chef-700 mb-1">{label}</label>
+      <label className="block text-[11px] font-bold text-chef-700 mb-1">{label}</label>
       <input
         type={type}
         step={step}
@@ -888,7 +824,7 @@ function Campo({ label, value, onChange, type = 'text', placeholder = '', requir
         placeholder={placeholder}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3 py-2 border border-chef-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-chef-400"
+        className="w-full px-2.5 py-2 border border-chef-200 rounded-xl text-xs bg-white focus:outline-none focus:ring-2 focus:ring-chef-400"
       />
     </div>
   );

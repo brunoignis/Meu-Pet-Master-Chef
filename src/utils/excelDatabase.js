@@ -16,7 +16,12 @@ function parseNumeroOpcional(val) {
   if (val === null || val === undefined) return null;
   const txt = String(val).trim();
   if (txt === '') return null;
-  const limpo = txt.replace(',', '.').replace(/[^0-9.-]/g, '');
+  const upper = txt.toUpperCase();
+  if (upper === 'NA' || upper === '*') return null;
+  if (upper === 'TR') return 0;
+
+  // Trata notas tipo "20a", "446b" retirando apenas letras no final se houver número antes
+  const limpo = txt.replace(',', '.').replace(/([0-9])[a-zA-Z]+$/g, '$1').replace(/[^0-9.-]/g, '');
   if (limpo === '' || limpo === '-' || limpo === '.') return null;
   const n = parseFloat(limpo);
   return Number.isFinite(n) ? n : null;
@@ -24,13 +29,24 @@ function parseNumeroOpcional(val) {
 
 function resolverCategoria(valor) {
   const norm = normalizarTexto(valor);
-  if (norm.includes('desossada') || norm === 'carne') return 'carne_desossada';
-  if (norm.includes('muscular')) return 'viscera_muscular';
-  if (norm.includes('secretora')) return 'viscera_secretora';
-  if (norm.includes('vegeta')) return 'vegetal';
-  if (norm.includes('avulso')) return 'avulso';
+  if (norm.includes('cereal') || norm.includes('cereais')) return 'cereais';
+  if (norm.includes('verdura') || norm.includes('hortalica') || norm === 'vegetal' || norm === 'vegetais') return 'verduras';
+  if (norm.includes('fruta') || norm.includes('fruto')) return 'frutas';
+  if (norm.includes('gordura') || norm.includes('oleo')) return 'gorduras';
+  if (norm.includes('pescado') || norm.includes('peixe') || norm.includes('frutos do mar')) return 'pescados';
+  if (norm.includes('carne') || norm.includes('viscera')) return 'carnes';
+  if (norm.includes('leite')) return 'leite';
+  if (norm.includes('bebida')) return 'bebidas';
+  if (norm.includes('ovo')) return 'ovos';
+  if (norm.includes('acucar')) return 'acucarados';
+  if (norm.includes('miscel')) return 'miscelaneas';
+  if (norm.includes('industrial')) return 'industrializados';
+  if (norm.includes('preparad')) return 'preparados';
+  if (norm.includes('legumin')) return 'leguminosas';
+  if (norm.includes('noz') || norm.includes('semente')) return 'nozes';
+
   const direta = CATEGORIAS_INGREDIENTES.find((c) => c.id === norm);
-  return direta ? direta.id : 'vegetal';
+  return direta ? direta.id : 'preparados';
 }
 
 function labelCategoria(catId) {
@@ -96,19 +112,10 @@ async function enviarArquivoExcel(wb, nomeArquivo) {
   }
 }
 
-function montarCabecalhoIngredientes() {
-  return [
-    'nome',
-    'categoria',
-    'dados_completos',
-    ...NUTRIENTES_PADRAO.map((n) => n.excelCol)
-  ];
-}
-
 function montarWorkbook({ ingredientes = [], suplementos = [] }) {
   const wb = XLSX.utils.book_new();
 
-  const cabIng = montarCabecalhoIngredientes();
+  const cabIng = ['nome', 'categoria', 'dados_completos', ...NUTRIENTES_PADRAO.map((n) => n.excelCol)];
   const linhasIng = ingredientes.map((ing) => [
     ing.nome || '',
     labelCategoria(ing.categoria),
@@ -145,23 +152,15 @@ function montarWorkbook({ ingredientes = [], suplementos = [] }) {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([cabSub, ...linhasSub]), 'Suplementos_Substancias');
 
   const instrucoes = [
-    ['INSTRUÇÕES DE PREENCHIMENTO - MEU PET CHEF'],
+    ['INSTRUÇÕES - MEU PET CHEF (PADRÃO TACO 100g)'],
     [''],
-    ['1. ABA INGREDIENTES (valores por 100g do alimento):'],
-    ['- Coluna nome: obrigatória.'],
-    ['- Coluna categoria: use Carne Desossada, Víscera Muscular, Víscera Secretora, Vegetais ou Alimento Avulso.'],
-    ['- Coluna dados_completos: coloque SIM ou NAO (se deixar em branco, o app considera SIM se houver ao menos 1 nutriente preenchido).'],
-    ['- Vitaminas e minerais: PODE DEIXAR EM BRANCO as colunas que o alimento não possuir ou que não tiver informação.'],
-    ['- Não altere os nomes das colunas da primeira linha.'],
+    ['CATEGORIAS ACEITAS NA ABA INGREDIENTES:'],
+    ...CATEGORIAS_INGREDIENTES.map((c) => [`- ${c.label}`]),
     [''],
-    ['2. ABA SUPLEMENTOS:'],
-    ['- Coluna nome: obrigatória.'],
-    ['- Coluna validade: use DD/MM/AAAA (ex: 31/12/2026) ou AAAA-MM-DD.'],
-    ['- Coluna unidade: g, ml, scoop, capsula, comprimido, etc.'],
-    [''],
-    ['3. ABA SUPLEMENTOS_SUBSTANCIAS:'],
-    ['- Coluna suplemento_nome: deve ser exatamente igual ao nome na aba Suplementos.'],
-    ['- Informe a quantidade referente a 1 unidade do suplemento (ex: 1 g ou 1 scoop).']
+    ['REGRAS:'],
+    ['- Todos os nutrientes são calculados para 100 g do alimento.'],
+    ['- Campos ausentes, NA ou * podem ficar em branco. Valores "Tr" são importados como 0.'],
+    ['- Você pode usar os nomes de coluna do modelo (ex: energia_kcal) ou os cabeçalhos da TACO (ex: Energia (kcal), 18:2 n-6 (g)).']
   ];
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(instrucoes), 'Instrucoes');
 
@@ -171,82 +170,61 @@ function montarWorkbook({ ingredientes = [], suplementos = [] }) {
 export async function baixarModeloExcel() {
   const exemplosIngredientes = [
     {
-      nome: 'Sobrecoxa de frango sem osso e sem pele',
-      categoria: 'carne_desossada',
+      nome: 'Frango, peito, sem pele, cru',
+      categoria: 'carnes',
       dadosCompletos: true,
       nutrientes100g: {
-        kcal: 119,
-        proteina: 17.6,
-        gordura: 5.0,
-        carboidrato: 0,
-        fibra: 0,
-        calcio: 11,
-        fosforo: 165,
-        sodio: 86,
-        potassio: 230,
-        magnesio: 21,
-        ferro: 1.0,
-        zinco: 1.8
-      }
-    },
-    {
-      nome: 'Chuchu cozido',
-      categoria: 'vegetal',
-      dadosCompletos: true,
-      nutrientes100g: {
-        kcal: 19,
-        proteina: 0.4,
-        gordura: 0.1,
-        carboidrato: 4.8,
-        fibra: 1.0,
-        calcio: 12,
-        fosforo: 19
+        umidade: 74.8, kcal: 119, kj: 499, proteina: 21.5, lipideos: 3.0, colesterol: 59,
+        carboidrato: 0, cinzas: 1.0, calcio: 7, magnesio: 31, fosforo: 222, ferro: 0.4, sodio: 56, potassio: 267
       }
     }
   ];
-
   const exemplosSuplementos = [
     {
-      nome: 'Suplemento Nutricional Exemplo',
+      nome: 'Suplemento Exemplo',
       marca: 'VetCare',
-      lote: 'L2026-01',
+      lote: 'L2026',
       validade: '2026-12-31',
       unidade: 'g',
-      substancias: [
-        { nome: 'Cálcio', quantidade: 210, unidade: 'mg' },
-        { nome: 'Vitamina E', quantidade: 15, unidade: 'UI' },
-        { nome: 'Taurina', quantidade: 50, unidade: 'mg' }
-      ]
+      substancias: [{ nome: 'Cálcio', quantidade: 210, unidade: 'mg' }]
     }
   ];
-
-  const wb = montarWorkbook({
-    ingredientes: exemplosIngredientes,
-    suplementos: exemplosSuplementos
-  });
-  await enviarArquivoExcel(wb, 'modelo_meu_pet_chef.xlsx');
+  const wb = montarWorkbook({ ingredientes: exemplosIngredientes, suplementos: exemplosSuplementos });
+  await enviarArquivoExcel(wb, 'modelo_meu_pet_chef_taco.xlsx');
 }
 
 export async function exportarBancoExcel() {
   const ingredientes = await db.ingredientes.orderBy('nome').toArray();
   const suplementos = await db.suplementos.orderBy('nome').toArray();
-
   const wb = montarWorkbook({ ingredientes, suplementos });
-  const dataHoje = new Date().toISOString().slice(0, 10);
-  await enviarArquivoExcel(wb, `banco_meu_pet_chef_${dataHoje}.xlsx`);
+  await enviarArquivoExcel(wb, `banco_meu_pet_chef_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 function extrairNutrientesDaLinha(linhaNormalizada) {
   const nutrientes = {};
   let temAlgumDado = false;
 
+  const aliases = {
+    lipideos: ['gordura', 'gordura_g', 'lipideos (g)'],
+    umidade: ['umidade (%)'],
+    kcal: ['energia (kcal)', 'kcal'],
+    kj: ['energia (kj)', 'kj'],
+    fibra: ['fibra alimentar (g)', 'fibra alimentar', 'fibra'],
+    vitamina_c: ['vitamina c (mg)', 'vitamina c'],
+    monoinsaturados: ['monoinsaturados* (g)', 'monoinsaturados*', 'monoinsaturados'],
+    poliinsaturados: ['poliinsaturados* (g)', 'poliinsaturados*', 'poliinsaturados']
+  };
+
   NUTRIENTES_PADRAO.forEach((n) => {
     const candidatos = [
       normalizarTexto(n.excelCol),
       normalizarTexto(n.key),
       normalizarTexto(n.label),
-      normalizarTexto(`${n.label} (${n.unidade})`)
+      normalizarTexto(`${n.label} (${n.unidade})`),
+      normalizarTexto(`${n.label}(${n.unidade})`),
+      ...(aliases[n.key] || []).map(normalizarTexto)
     ];
+
     let encontrado;
     for (const c of candidatos) {
       if (Object.prototype.hasOwnProperty.call(linhaNormalizada, c)) {
@@ -287,7 +265,7 @@ export async function importarBancoExcel(file, { atualizarExistentes = true } = 
         linhaNorm[normalizarTexto(k)] = raw[k];
       });
 
-      const nome = String(linhaNorm.nome || '').trim();
+      const nome = String(linhaNorm.nome || linhaNorm['descricao dos alimentos'] || '').trim();
       if (!nome) continue;
 
       const categoria = resolverCategoria(linhaNorm.categoria);
@@ -301,15 +279,10 @@ export async function importarBancoExcel(file, { atualizarExistentes = true } = 
         dadosCompletos = true;
       }
 
-      const payload = {
-        nome,
-        categoria,
-        dadosCompletos,
-        nutrientes100g: nutrientes
-      };
-
+      const payload = { nome, categoria, dadosCompletos, nutrientes100g: nutrientes };
       const chave = normalizarTexto(nome);
       const jaExiste = mapaExistentes.get(chave);
+
       if (jaExiste) {
         if (atualizarExistentes) {
           await db.ingredientes.update(jaExiste.id, payload);

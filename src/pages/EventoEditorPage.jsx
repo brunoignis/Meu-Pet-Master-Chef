@@ -11,7 +11,6 @@ import {
   PawPrint,
   Droplets,
   Pill,
-  Utensils,
   Camera,
   X,
   FileText,
@@ -19,9 +18,10 @@ import {
   FileType,
   ChevronLeft,
   ChevronRight,
-  Database
+  Database,
+  Search
 } from 'lucide-react';
-import { db, CATEGORIAS_INGREDIENTES } from '../db/database';
+import { db, GRUPOS_CARDAPIO, CATEGORIAS_INGREDIENTES } from '../db/database';
 import { comprimirImagem } from '../utils/imageHelper';
 import {
   DIAS_SEMANA,
@@ -41,6 +41,13 @@ const ETAPAS = [
 ];
 
 const hojeISO = () => new Date().toISOString().slice(0, 10);
+
+const normalizar = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
 
 export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
   const tutoresDB = useLiveQuery(() => db.tutores.orderBy('nome').toArray(), []) || [];
@@ -79,7 +86,6 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
     };
   });
 
-  // Preenche o responsável técnico padrão caso seja um evento novo
   useEffect(() => {
     if (!eventoInicial && configResp && !evento.responsavelTecnico) {
       setEvento((p) => ({
@@ -90,30 +96,18 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
     }
   }, [configResp, eventoInicial]);
 
-  // Cálculos em tempo real
   const resumoAnimais = useMemo(
     () => calcularResumoAnimais(evento.animais, evento.diasDuracao),
     [evento.animais, evento.diasDuracao]
   );
 
   const comparativo = useMemo(
-    () =>
-      calcularComparativoGrupos(
-        evento.percentuais,
-        evento.ingredientes,
-        resumoAnimais.totalPeriodoGeralG
-      ),
+    () => calcularComparativoGrupos(evento.percentuais, evento.ingredientes, resumoAnimais.totalPeriodoGeralG),
     [evento.percentuais, evento.ingredientes, resumoAnimais.totalPeriodoGeralG]
   );
 
   const analiseSups = useMemo(
-    () =>
-      analisarSuplementos(
-        evento.suplementos,
-        evento.dataPreparo,
-        evento.diasDuracao,
-        resumoAnimais
-      ),
+    () => analisarSuplementos(evento.suplementos, evento.dataPreparo, evento.diasDuracao, resumoAnimais),
     [evento.suplementos, evento.dataPreparo, evento.diasDuracao, resumoAnimais]
   );
 
@@ -130,7 +124,6 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
     [evento.ingredientes, evento.avulsos, evento.suplementos, ingredientesDB, evento.diasDuracao, resumoAnimais]
   );
 
-  /* ---------- Handlers Gerais ---------- */
   const selecionarTutorDB = (tutorId) => {
     if (!tutorId) {
       setEvento((p) => ({ ...p, tutorId: '', tutorNome: '', tutorFoto: '' }));
@@ -138,12 +131,7 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
     }
     const t = tutoresDB.find((x) => x.id === Number(tutorId));
     if (t) {
-      setEvento((p) => ({
-        ...p,
-        tutorId: t.id,
-        tutorNome: t.nome,
-        tutorFoto: t.foto || ''
-      }));
+      setEvento((p) => ({ ...p, tutorId: t.id, tutorNome: t.nome, tutorFoto: t.foto || '' }));
     }
   };
 
@@ -184,13 +172,7 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
   const handleExportar = async (tipo) => {
     setExportando(tipo);
     try {
-      const dadosCompletos = {
-        evento,
-        resumoAnimais,
-        comparativo,
-        analiseSups,
-        tabelaNutricional
-      };
+      const dadosCompletos = { evento, resumoAnimais, comparativo, analiseSups, tabelaNutricional };
       if (tipo === 'pdf') await exportarPDF(dadosCompletos);
       if (tipo === 'docx') await exportarDOCX(dadosCompletos);
       if (tipo === 'xlsx') await exportarXLSX(dadosCompletos);
@@ -204,43 +186,32 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
 
   return (
     <div className="space-y-4">
-      {/* Barra superior do Editor */}
       <div className="flex items-center justify-between gap-2 bg-white/95 p-3 rounded-2xl shadow-sm border border-chef-100">
-        <button
-          onClick={onVoltar}
-          className="flex items-center gap-1 text-sm font-bold text-chef-700 hover:bg-chef-50 px-2.5 py-1.5 rounded-xl"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Voltar
+        <button onClick={onVoltar} className="flex items-center gap-1 text-sm font-bold text-chef-700 hover:bg-chef-50 px-2.5 py-1.5 rounded-xl">
+          <ArrowLeft className="w-4 h-4" /> Voltar
         </button>
         <div className="text-center min-w-0 flex-1">
           <p className="text-xs font-bold text-chef-500 uppercase tracking-wide">
             {evento.id ? 'Editando Evento' : 'Novo Evento'}
           </p>
-          <p className="text-sm font-extrabold text-chef-900 truncate">
-            {evento.titulo || 'Cardápio Pet'}
-          </p>
+          <p className="text-sm font-extrabold text-chef-900 truncate">{evento.titulo || 'Cardápio Pet'}</p>
         </div>
         <button
           onClick={salvarEvento}
           disabled={salvando}
           className="flex items-center gap-1.5 bg-broccoli hover:bg-emerald-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow active:scale-95 transition"
         >
-          <Save className="w-4 h-4" />
-          {salvando ? '...' : 'Salvar'}
+          <Save className="w-4 h-4" /> {salvando ? '...' : 'Salvar'}
         </button>
       </div>
 
-      {/* Navegação das 5 Etapas */}
       <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
         {ETAPAS.map((e) => (
           <button
             key={e.id}
             onClick={() => setEtapa(e.id)}
             className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
-              etapa === e.id
-                ? 'bg-chef-500 text-white border-chef-500 shadow-sm'
-                : 'bg-white/90 text-chef-700 border-chef-200 hover:bg-chef-50'
+              etapa === e.id ? 'bg-chef-500 text-white border-chef-500 shadow-sm' : 'bg-white/90 text-chef-700 border-chef-200 hover:bg-chef-50'
             }`}
           >
             {e.label}
@@ -248,7 +219,6 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
         ))}
       </div>
 
-      {/* ETAPA 1: GERAL & ANIMAIS */}
       {etapa === 0 && (
         <EtapaGeralAnimais
           evento={evento}
@@ -259,28 +229,8 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
           resumoAnimais={resumoAnimais}
         />
       )}
-
-      {/* ETAPA 2: GRUPOS & PORCENTAGENS */}
-      {etapa === 1 && (
-        <EtapaPercentuais
-          evento={evento}
-          setEvento={setEvento}
-          comparativo={comparativo}
-          resumoAnimais={resumoAnimais}
-        />
-      )}
-
-      {/* ETAPA 3: INGREDIENTES & ÁGUA */}
-      {etapa === 2 && (
-        <EtapaIngredientes
-          evento={evento}
-          setEvento={setEvento}
-          ingredientesDB={ingredientesDB}
-          comparativo={comparativo}
-        />
-      )}
-
-      {/* ETAPA 4: SUPLEMENTOS & AVULSOS */}
+      {etapa === 1 && <EtapaPercentuais evento={evento} setEvento={setEvento} comparativo={comparativo} resumoAnimais={resumoAnimais} />}
+      {etapa === 2 && <EtapaIngredientes evento={evento} setEvento={setEvento} ingredientesDB={ingredientesDB} comparativo={comparativo} />}
       {etapa === 3 && (
         <EtapaSuplementosAvulsos
           evento={evento}
@@ -290,22 +240,16 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
           analiseSups={analiseSups}
         />
       )}
-
-      {/* ETAPA 5: NUTRIÇÃO & EXPORTAÇÃO */}
       {etapa === 4 && (
         <EtapaResumoExportar
-          evento={evento}
           resumoAnimais={resumoAnimais}
           comparativo={comparativo}
-          analiseSups={analiseSups}
           tabelaNutricional={tabelaNutricional}
           exportando={exportando}
           onExportar={handleExportar}
-          onSalvar={salvarEvento}
         />
       )}
 
-      {/* Botões de navegação Anterior / Próxima etapa */}
       <div className="flex justify-between gap-3 pt-1">
         <button
           disabled={etapa === 0}
@@ -322,10 +266,7 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
             Próximo <ChevronRight className="w-4 h-4" />
           </button>
         ) : (
-          <button
-            onClick={salvarEvento}
-            className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-broccoli text-white text-xs font-bold shadow"
-          >
+          <button onClick={salvarEvento} className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-broccoli text-white text-xs font-bold shadow">
             <Save className="w-4 h-4" /> Concluir & Arquivar
           </button>
         )}
@@ -335,16 +276,106 @@ export default function EventoEditorPage({ eventoInicial, onVoltar, onSalvo }) {
 }
 
 /* =========================================================
+   COMPONENTE DE BUSCA INSTANTÂNEA DE ALIMENTOS (AUTOCOMPLETE)
+========================================================= */
+function BuscadorAlimento({ ingredientesDB, placeholder, onSelecionar, onManual }) {
+  const [texto, setTexto] = useState('');
+  const [focado, setFocado] = useState(false);
+
+  const sugestoes = useMemo(() => {
+    const t = normalizar(texto);
+    if (!t) return [];
+    return ingredientesDB
+      .filter((item) => normalizar(item.nome).includes(t))
+      .slice(0, 15);
+  }, [texto, ingredientesDB]);
+
+  const escolher = (item) => {
+    onSelecionar(item);
+    setTexto('');
+    setFocado(false);
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Search className="w-3.5 h-3.5 text-chef-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={texto}
+            onFocus={() => setFocado(true)}
+            onBlur={() => setTimeout(() => setFocado(false), 180)}
+            onChange={(e) => {
+              setTexto(e.target.value);
+              setFocado(true);
+            }}
+            placeholder={placeholder || 'Digite parte do nome (ex: frango, fígado, cenoura)...'}
+            className="input-campo pl-8 pr-7 text-xs"
+          />
+          {texto && (
+            <button
+              type="button"
+              onClick={() => setTexto('')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-chef-400 hover:text-chef-700"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onManual}
+          className="px-3 py-2 bg-chef-100 text-chef-800 rounded-xl text-xs font-bold shrink-0"
+        >
+          + Manual
+        </button>
+      </div>
+
+      {focado && texto.trim() !== '' && (
+        <div className="bg-white border border-chef-200 rounded-xl shadow-lg max-h-56 overflow-y-auto divide-y divide-chef-50">
+          {sugestoes.length === 0 ? (
+            <div className="p-3 text-xs text-chef-600 flex items-center justify-between">
+              <span>Nenhum alimento encontrado com "{texto}".</span>
+              <button type="button" onMouseDown={onManual} className="font-bold text-chef-600 underline">
+                Inserir manual
+              </button>
+            </div>
+          ) : (
+            sugestoes.map((item) => {
+              const cat = CATEGORIAS_INGREDIENTES.find((c) => c.id === item.categoria);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    escolher(item);
+                  }}
+                  onClick={() => escolher(item)}
+                  className="w-full text-left px-3 py-2 hover:bg-chef-50 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-chef-900 truncate">{item.nome}</p>
+                    <p className="text-[10px] text-chef-500 truncate">{cat?.label || item.categoria}</p>
+                  </div>
+                  <span className="text-[10px] font-bold text-chef-700 bg-chef-50 px-2 py-0.5 rounded-full shrink-0">
+                    {item.dadosCompletos ? `${item.nutrientes100g?.kcal ?? '-'} kcal` : 'Sem tabela'}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* =========================================================
    ETAPA 1: DADOS GERAIS, TUTOR, RESPONSÁVEL TÉCNICO E PETS
 ========================================================= */
-function EtapaGeralAnimais({
-  evento,
-  setEvento,
-  tutoresDB,
-  animaisDB,
-  selecionarTutorDB,
-  resumoAnimais
-}) {
+function EtapaGeralAnimais({ evento, setEvento, tutoresDB, animaisDB, selecionarTutorDB, resumoAnimais }) {
   const [animalSelectId, setAnimalSelectId] = useState('');
 
   const addAnimalDoBanco = () => {
@@ -355,15 +386,7 @@ function EtapaGeralAnimais({
       ...p,
       animais: [
         ...p.animais,
-        {
-          animalId: pet.id,
-          nome: pet.nome,
-          idade: pet.idade || '',
-          sexo: pet.sexo || 'Macho',
-          foto: pet.foto || '',
-          refeicoesDia: 2,
-          pesoRefeicaoG: 150
-        }
+        { animalId: pet.id, nome: pet.nome, idade: pet.idade || '', sexo: pet.sexo || 'Macho', foto: pet.foto || '', refeicoesDia: 2, pesoRefeicaoG: 150 }
       ]
     }));
     setAnimalSelectId('');
@@ -372,18 +395,7 @@ function EtapaGeralAnimais({
   const addAnimalManual = () => {
     setEvento((p) => ({
       ...p,
-      animais: [
-        ...p.animais,
-        {
-          animalId: null,
-          nome: '',
-          idade: '',
-          sexo: 'Macho',
-          foto: '',
-          refeicoesDia: 2,
-          pesoRefeicaoG: 150
-        }
-      ]
+      animais: [...p.animais, { animalId: null, nome: '', idade: '', sexo: 'Macho', foto: '', refeicoesDia: 2, pesoRefeicaoG: 150 }]
     }));
   };
 
@@ -412,33 +424,16 @@ function EtapaGeralAnimais({
         <div className="space-y-3">
           <div>
             <label className="label-campo">Título / Identificação do Cardápio</label>
-            <input
-              type="text"
-              placeholder="Ex: Dieta Outubro - Thor & Luna"
-              value={evento.titulo}
-              onChange={(e) => setEvento({ ...evento, titulo: e.target.value })}
-              className="input-campo"
-            />
+            <input type="text" placeholder="Ex: Dieta Outubro - Thor & Luna" value={evento.titulo} onChange={(e) => setEvento({ ...evento, titulo: e.target.value })} className="input-campo" />
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="label-campo">Data do Preparo</label>
-              <input
-                type="date"
-                value={evento.dataPreparo}
-                onChange={(e) => setEvento({ ...evento, dataPreparo: e.target.value })}
-                className="input-campo"
-              />
+              <input type="date" value={evento.dataPreparo} onChange={(e) => setEvento({ ...evento, dataPreparo: e.target.value })} className="input-campo" />
             </div>
             <div>
               <label className="label-campo">Para quantos dias?</label>
-              <input
-                type="number"
-                min="1"
-                value={evento.diasDuracao}
-                onChange={(e) => setEvento({ ...evento, diasDuracao: e.target.value })}
-                className="input-campo"
-              />
+              <input type="number" min="1" value={evento.diasDuracao} onChange={(e) => setEvento({ ...evento, diasDuracao: e.target.value })} className="input-campo" />
             </div>
           </div>
         </div>
@@ -448,26 +443,16 @@ function EtapaGeralAnimais({
         <div className="space-y-3">
           <div>
             <label className="label-campo">Puxar Tutor do Banco de Dados</label>
-            <select
-              value={evento.tutorId}
-              onChange={(e) => selecionarTutorDB(e.target.value)}
-              className="input-campo"
-            >
+            <select value={evento.tutorId} onChange={(e) => selecionarTutorDB(e.target.value)} className="input-campo">
               <option value="">-- Digitar manualmente ou escolher --</option>
               {tutoresDB.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.nome}
-                </option>
+                <option key={t.id} value={t.id}>{t.nome}</option>
               ))}
             </select>
           </div>
           <div className="flex items-center gap-3">
             {evento.tutorFoto ? (
-              <img
-                src={evento.tutorFoto}
-                alt="Tutor"
-                className="w-11 h-11 rounded-full object-cover border border-chef-200 shrink-0"
-              />
+              <img src={evento.tutorFoto} alt="Tutor" className="w-11 h-11 rounded-full object-cover border border-chef-200 shrink-0" />
             ) : (
               <div className="w-11 h-11 rounded-full bg-chef-100 text-chef-600 flex items-center justify-center shrink-0">
                 <Users className="w-5 h-5" />
@@ -475,36 +460,17 @@ function EtapaGeralAnimais({
             )}
             <div className="flex-1">
               <label className="label-campo">Nome do(s) Tutor(es)</label>
-              <input
-                type="text"
-                placeholder="Nome do tutor"
-                value={evento.tutorNome}
-                onChange={(e) => setEvento({ ...evento, tutorNome: e.target.value })}
-                className="input-campo"
-              />
+              <input type="text" placeholder="Nome do tutor" value={evento.tutorNome} onChange={(e) => setEvento({ ...evento, tutorNome: e.target.value })} className="input-campo" />
             </div>
           </div>
-
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2">
               <label className="label-campo">Responsável Técnico</label>
-              <input
-                type="text"
-                placeholder="Nome do profissional"
-                value={evento.responsavelTecnico}
-                onChange={(e) => setEvento({ ...evento, responsavelTecnico: e.target.value })}
-                className="input-campo"
-              />
+              <input type="text" placeholder="Nome do profissional" value={evento.responsavelTecnico} onChange={(e) => setEvento({ ...evento, responsavelTecnico: e.target.value })} className="input-campo" />
             </div>
             <div>
               <label className="label-campo">CRMV / Reg.</label>
-              <input
-                type="text"
-                placeholder="Ex: SP-1234"
-                value={evento.crmv}
-                onChange={(e) => setEvento({ ...evento, crmv: e.target.value })}
-                className="input-campo"
-              />
+              <input type="text" placeholder="Ex: SP-1234" value={evento.crmv} onChange={(e) => setEvento({ ...evento, crmv: e.target.value })} className="input-campo" />
             </div>
           </div>
         </div>
@@ -512,34 +478,19 @@ function EtapaGeralAnimais({
 
       <CardSecao titulo={`Animais do Evento (${resumoAnimais.numeroAnimais})`}>
         <div className="space-y-3">
-          {/* Adicionar do banco ou manual */}
           <div className="flex gap-2">
-            <select
-              value={animalSelectId}
-              onChange={(e) => setAnimalSelectId(e.target.value)}
-              className="input-campo flex-1"
-            >
+            <select value={animalSelectId} onChange={(e) => setAnimalSelectId(e.target.value)} className="input-campo flex-1">
               <option value="">-- Selecionar pet cadastrado --</option>
               {animaisDB.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.nome} ({a.sexo}, {a.idade || 's/ idade'})
-                </option>
+                <option key={a.id} value={a.id}>{a.nome} ({a.sexo}, {a.idade || 's/ idade'})</option>
               ))}
             </select>
-            <button
-              type="button"
-              onClick={addAnimalDoBanco}
-              className="px-3 py-2 bg-chef-500 text-white rounded-xl text-xs font-bold shrink-0"
-            >
+            <button type="button" onClick={addAnimalDoBanco} className="px-3 py-2 bg-chef-500 text-white rounded-xl text-xs font-bold shrink-0">
               + Puxar
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={addAnimalManual}
-            className="w-full py-2 border-2 border-dashed border-chef-300 text-chef-700 rounded-xl text-xs font-bold hover:bg-chef-50 flex items-center justify-center gap-1"
-          >
+          <button type="button" onClick={addAnimalManual} className="w-full py-2 border-2 border-dashed border-chef-300 text-chef-700 rounded-xl text-xs font-bold hover:bg-chef-50 flex items-center justify-center gap-1">
             <Plus className="w-4 h-4" /> Adicionar Animal Manualmente
           </button>
 
@@ -558,18 +509,8 @@ function EtapaGeralAnimais({
                     )}
                     <input type="file" accept="image/*" className="hidden" onChange={(e) => fotoAnimalManual(idx, e)} />
                   </label>
-                  <input
-                    type="text"
-                    placeholder="Nome do animal *"
-                    value={pet.nome}
-                    onChange={(e) => editAnimal(idx, 'nome', e.target.value)}
-                    className="input-campo flex-1 font-bold"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removerAnimal(idx)}
-                    className="p-2 text-tomato hover:bg-red-50 rounded-lg"
-                  >
+                  <input type="text" placeholder="Nome do animal *" value={pet.nome} onChange={(e) => editAnimal(idx, 'nome', e.target.value)} className="input-campo flex-1 font-bold" />
+                  <button type="button" onClick={() => removerAnimal(idx)} className="p-2 text-tomato hover:bg-red-50 rounded-lg">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
@@ -577,21 +518,11 @@ function EtapaGeralAnimais({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="label-campo">Idade</label>
-                    <input
-                      type="text"
-                      placeholder="Ex: 4 anos"
-                      value={pet.idade}
-                      onChange={(e) => editAnimal(idx, 'idade', e.target.value)}
-                      className="input-campo"
-                    />
+                    <input type="text" placeholder="Ex: 4 anos" value={pet.idade} onChange={(e) => editAnimal(idx, 'idade', e.target.value)} className="input-campo" />
                   </div>
                   <div>
                     <label className="label-campo">Sexo</label>
-                    <select
-                      value={pet.sexo}
-                      onChange={(e) => editAnimal(idx, 'sexo', e.target.value)}
-                      className="input-campo"
-                    >
+                    <select value={pet.sexo} onChange={(e) => editAnimal(idx, 'sexo', e.target.value)} className="input-campo">
                       <option value="Macho">Macho</option>
                       <option value="Fêmea">Fêmea</option>
                     </select>
@@ -601,23 +532,11 @@ function EtapaGeralAnimais({
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="label-campo">Refeições ao dia</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={pet.refeicoesDia}
-                      onChange={(e) => editAnimal(idx, 'refeicoesDia', e.target.value)}
-                      className="input-campo"
-                    />
+                    <input type="number" min="1" value={pet.refeicoesDia} onChange={(e) => editAnimal(idx, 'refeicoesDia', e.target.value)} className="input-campo" />
                   </div>
                   <div>
                     <label className="label-campo">Peso cada refeição (g)</label>
-                    <input
-                      type="number"
-                      min="1"
-                      value={pet.pesoRefeicaoG}
-                      onChange={(e) => editAnimal(idx, 'pesoRefeicaoG', e.target.value)}
-                      className="input-campo"
-                    />
+                    <input type="number" min="1" value={pet.pesoRefeicaoG} onChange={(e) => editAnimal(idx, 'pesoRefeicaoG', e.target.value)} className="input-campo" />
                   </div>
                 </div>
 
@@ -662,7 +581,7 @@ function EtapaPercentuais({ evento, setEvento, comparativo, resumoAnimais }) {
     <div className="space-y-4">
       <CardSecao titulo="Proporção dos Grupos de Alimentos">
         <p className="text-xs text-chef-600 mb-3">
-          Defina a porcentagem de cada grupo para calcular a meta exata em gramas sobre o total do preparo (
+          Defina a porcentagem de cada grupo para calcular a meta em gramas sobre o total do preparo (
           <strong>{resumoAnimais.totalPeriodoGeralG.toFixed(0)} g</strong>).
         </p>
 
@@ -685,10 +604,7 @@ function EtapaPercentuais({ evento, setEvento, comparativo, resumoAnimais }) {
                 />
                 <span className="text-sm font-bold text-chef-700">%</span>
                 <div className="flex-1 bg-white h-2.5 rounded-full overflow-hidden border border-chef-200">
-                  <div
-                    className="h-full bg-chef-500 transition-all"
-                    style={{ width: `${Math.min(100, Math.max(0, g.percentual))}%` }}
-                  />
+                  <div className="h-full bg-chef-500 transition-all" style={{ width: `${Math.min(100, Math.max(0, g.percentual))}%` }} />
                 </div>
               </div>
             </div>
@@ -697,9 +613,7 @@ function EtapaPercentuais({ evento, setEvento, comparativo, resumoAnimais }) {
 
         <div
           className={`mt-4 p-3 rounded-xl flex items-center justify-between text-sm font-bold border ${
-            comparativo.percentualValido
-              ? 'bg-emerald-50 text-broccoli border-emerald-200'
-              : 'bg-red-50 text-tomato border-red-200'
+            comparativo.percentualValido ? 'bg-emerald-50 text-broccoli border-emerald-200' : 'bg-red-50 text-tomato border-red-200'
           }`}
         >
           <span>Soma das porcentagens:</span>
@@ -713,15 +627,12 @@ function EtapaPercentuais({ evento, setEvento, comparativo, resumoAnimais }) {
 }
 
 /* =========================================================
-   ETAPA 3: INGREDIENTES POR CATEGORIA, ÁGUA E SALDO FALTA/SOBRA
+   ETAPA 3: INGREDIENTES COM BUSCA POR NOME & ÁGUA
 ========================================================= */
 function EtapaIngredientes({ evento, setEvento, ingredientesDB, comparativo }) {
   const [modalManualCat, setModalManualCat] = useState(null);
 
-  const adicionarDoBanco = (categoria, ingId) => {
-    if (!ingId) return;
-    const item = ingredientesDB.find((i) => i.id === Number(ingId));
-    if (!item) return;
+  const adicionarDoBanco = (categoriaGrupo, item) => {
     setEvento((p) => ({
       ...p,
       ingredientes: [
@@ -729,7 +640,7 @@ function EtapaIngredientes({ evento, setEvento, ingredientesDB, comparativo }) {
         {
           ingredienteId: item.id,
           nome: item.nome,
-          categoria,
+          categoria: categoriaGrupo,
           quantidadeG: 0,
           dadosCompletos: item.dadosCompletos,
           nutrientes100g: item.nutrientes100g
@@ -750,12 +661,12 @@ function EtapaIngredientes({ evento, setEvento, ingredientesDB, comparativo }) {
     setEvento((p) => ({ ...p, ingredientes: p.ingredientes.filter((_, i) => i !== idx) }));
   };
 
-  const adicionarManual = async ({ nome, quantidadeG, salvarNoBanco }) => {
+  const adicionarManual = async ({ nome, quantidadeG, categoriaTaco, salvarNoBanco }) => {
     let novoId = null;
     if (salvarNoBanco) {
       novoId = await db.ingredientes.add({
         nome,
-        categoria: modalManualCat,
+        categoria: categoriaTaco,
         dadosCompletos: false,
         nutrientes100g: {}
       });
@@ -779,7 +690,6 @@ function EtapaIngredientes({ evento, setEvento, ingredientesDB, comparativo }) {
 
   return (
     <div className="space-y-4">
-      {/* Placar Geral Falta / Sobra */}
       <div className="bg-white/95 rounded-2xl p-3.5 shadow-sm border border-chef-100 flex items-center justify-between">
         <div>
           <p className="text-xs text-chef-600 font-semibold">Total Inserido / Meta do Preparo</p>
@@ -790,9 +700,7 @@ function EtapaIngredientes({ evento, setEvento, ingredientesDB, comparativo }) {
         <BadgeSaldo status={comparativo.statusTotal} diff={comparativo.absDiferencaTotalG} />
       </div>
 
-      {/* Blocos por Grupo de Alimento */}
       {comparativo.grupos.map((grupo) => {
-        const opcoesDB = ingredientesDB.filter((i) => i.categoria === grupo.categoria);
         const itensComIndex = evento.ingredientes
           .map((ing, idx) => ({ ...ing, _idx: idx }))
           .filter((ing) => ing.categoria === grupo.categoria);
@@ -809,10 +717,7 @@ function EtapaIngredientes({ evento, setEvento, ingredientesDB, comparativo }) {
 
             <div className="space-y-2 mb-3">
               {itensComIndex.map((ing) => (
-                <div
-                  key={ing._idx}
-                  className="flex items-center gap-2 bg-white p-2 rounded-xl border border-chef-200"
-                >
+                <div key={ing._idx} className="flex items-center gap-2 bg-white p-2 rounded-xl border border-chef-200">
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-chef-900 truncate">{ing.nome}</p>
                     {!ing.dadosCompletos && (
@@ -838,32 +743,16 @@ function EtapaIngredientes({ evento, setEvento, ingredientesDB, comparativo }) {
               ))}
             </div>
 
-            <div className="flex gap-2">
-              <select
-                value=""
-                onChange={(e) => adicionarDoBanco(grupo.categoria, e.target.value)}
-                className="input-campo flex-1 text-xs"
-              >
-                <option value="">+ Puxar {grupo.label} do banco...</option>
-                {opcoesDB.map((op) => (
-                  <option key={op.id} value={op.id}>
-                    {op.nome} {!op.dadosCompletos ? '(sem nutr.)' : ''}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => setModalManualCat(grupo.categoria)}
-                className="px-3 py-2 bg-chef-100 text-chef-800 rounded-xl text-xs font-bold shrink-0"
-              >
-                + Manual
-              </button>
-            </div>
+            <BuscadorAlimento
+              ingredientesDB={ingredientesDB}
+              placeholder={`Digite para buscar em ${grupo.label}...`}
+              onSelecionar={(item) => adicionarDoBanco(grupo.categoria, item)}
+              onManual={() => setModalManualCat(grupo.categoria)}
+            />
           </CardSecao>
         );
       })}
 
-      {/* Água no preparo */}
       <CardSecao titulo="Água no Preparo">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0">
@@ -871,20 +760,14 @@ function EtapaIngredientes({ evento, setEvento, ingredientesDB, comparativo }) {
           </div>
           <div className="flex-1">
             <label className="label-campo">Quantidade de Água (ml)</label>
-            <input
-              type="number"
-              min="0"
-              value={evento.aguaMl}
-              onChange={(e) => setEvento({ ...evento, aguaMl: e.target.value })}
-              className="input-campo"
-            />
+            <input type="number" min="0" value={evento.aguaMl} onChange={(e) => setEvento({ ...evento, aguaMl: e.target.value })} className="input-campo" />
           </div>
         </div>
       </CardSecao>
 
       {modalManualCat && (
         <ModalIngredienteManual
-          categoria={modalManualCat}
+          grupoCardapio={modalManualCat}
           onClose={() => setModalManualCat(null)}
           onConfirmar={adicionarManual}
         />
@@ -894,15 +777,9 @@ function EtapaIngredientes({ evento, setEvento, ingredientesDB, comparativo }) {
 }
 
 /* =========================================================
-   ETAPA 4: SUPLEMENTOS, AVULSOS E OBSERVAÇÕES
+   ETAPA 4: SUPLEMENTOS, AVULSOS (COM BUSCA) E OBSERVAÇÕES
 ========================================================= */
-function EtapaSuplementosAvulsos({
-  evento,
-  setEvento,
-  suplementosDB,
-  ingredientesDB,
-  analiseSups
-}) {
+function EtapaSuplementosAvulsos({ evento, setEvento, suplementosDB, ingredientesDB, analiseSups }) {
   const [supManualAberto, setSupManualAberto] = useState(false);
 
   const puxarSuplementoDB = (supId) => {
@@ -940,13 +817,7 @@ function EtapaSuplementosAvulsos({
     setEvento((p) => ({ ...p, suplementos: p.suplementos.filter((_, i) => i !== idx) }));
   };
 
-  // Avulsos
-  const avulsosDB = ingredientesDB.filter((i) => i.categoria === 'avulso');
-
-  const puxarAvulsoDB = (id) => {
-    if (!id) return;
-    const item = ingredientesDB.find((i) => i.id === Number(id));
-    if (!item) return;
+  const adicionarAvulsoBanco = (item) => {
     setEvento((p) => ({
       ...p,
       avulsos: [
@@ -968,14 +839,7 @@ function EtapaSuplementosAvulsos({
       ...p,
       avulsos: [
         ...p.avulsos,
-        {
-          ingredienteId: null,
-          nome: '',
-          quantidadeG: 20,
-          diasSemana: ['seg', 'qui'],
-          dadosCompletos: false,
-          nutrientes100g: null
-        }
+        { ingredienteId: null, nome: '', quantidadeG: 20, diasSemana: ['seg', 'qui'], dadosCompletos: false, nutrientes100g: null }
       ]
     }));
   };
@@ -1006,22 +870,15 @@ function EtapaSuplementosAvulsos({
 
   return (
     <div className="space-y-4">
-      {/* SUPLEMENTOS */}
       <CardSecao titulo="Suplementos">
         <div className="flex gap-2 mb-3">
           <select value="" onChange={(e) => puxarSuplementoDB(e.target.value)} className="input-campo flex-1 text-xs">
             <option value="">+ Puxar suplemento cadastrado...</option>
             {suplementosDB.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nome} ({s.marca || 's/ marca'})
-              </option>
+              <option key={s.id} value={s.id}>{s.nome} ({s.marca || 's/ marca'})</option>
             ))}
           </select>
-          <button
-            type="button"
-            onClick={() => setSupManualAberto(true)}
-            className="px-3 py-2 bg-chef-100 text-chef-800 rounded-xl text-xs font-bold shrink-0"
-          >
+          <button type="button" onClick={() => setSupManualAberto(true)} className="px-3 py-2 bg-chef-100 text-chef-800 rounded-xl text-xs font-bold shrink-0">
             + Manual
           </button>
         </div>
@@ -1042,9 +899,7 @@ function EtapaSuplementosAvulsos({
                     )}
                     <div>
                       <p className="text-sm font-bold text-chef-900">{sup.nome}</p>
-                      <p className="text-[11px] text-chef-600">
-                        Marca: {sup.marca || '-'} • Lote: {sup.lote || '-'}
-                      </p>
+                      <p className="text-[11px] text-chef-600">Marca: {sup.marca || '-'} • Lote: {sup.lote || '-'}</p>
                     </div>
                   </div>
                   <button onClick={() => removerSup(idx)} className="text-tomato p-1">
@@ -1066,31 +921,15 @@ function EtapaSuplementosAvulsos({
                 <div className="grid grid-cols-3 gap-2">
                   <div>
                     <label className="label-campo">Qtd / Refeição ({sup.unidade})</label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={sup.quantidadePorRefeicao}
-                      onChange={(e) => editSup(idx, 'quantidadePorRefeicao', e.target.value)}
-                      className="input-campo font-bold"
-                    />
+                    <input type="number" step="0.1" value={sup.quantidadePorRefeicao} onChange={(e) => editSup(idx, 'quantidadePorRefeicao', e.target.value)} className="input-campo font-bold" />
                   </div>
                   <div>
                     <label className="label-campo">Lote</label>
-                    <input
-                      type="text"
-                      value={sup.lote}
-                      onChange={(e) => editSup(idx, 'lote', e.target.value)}
-                      className="input-campo"
-                    />
+                    <input type="text" value={sup.lote} onChange={(e) => editSup(idx, 'lote', e.target.value)} className="input-campo" />
                   </div>
                   <div>
                     <label className="label-campo">Validade</label>
-                    <input
-                      type="date"
-                      value={sup.validade}
-                      onChange={(e) => editSup(idx, 'validade', e.target.value)}
-                      className="input-campo"
-                    />
+                    <input type="date" value={sup.validade} onChange={(e) => editSup(idx, 'validade', e.target.value)} className="input-campo" />
                   </div>
                 </div>
 
@@ -1106,54 +945,29 @@ function EtapaSuplementosAvulsos({
         </div>
       </CardSecao>
 
-      {/* ALIMENTOS AVULSOS */}
       <CardSecao titulo="Alimentos Ofertados Avulso (fora da comida)">
-        <div className="flex gap-2 mb-3">
-          <select value="" onChange={(e) => puxarAvulsoDB(e.target.value)} className="input-campo flex-1 text-xs">
-            <option value="">+ Puxar alimento avulso do banco...</option>
-            {avulsosDB.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.nome}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={addAvulsoManual}
-            className="px-3 py-2 bg-chef-100 text-chef-800 rounded-xl text-xs font-bold shrink-0"
-          >
-            + Manual
-          </button>
+        <div className="mb-3">
+          <BuscadorAlimento
+            ingredientesDB={ingredientesDB}
+            placeholder="Digite parte do nome (ex: ovo, maçã, sardinha)..."
+            onSelecionar={adicionarAvulsoBanco}
+            onManual={addAvulsoManual}
+          />
         </div>
 
         <div className="space-y-3">
           {evento.avulsos.map((av, idx) => (
             <div key={idx} className="p-3 rounded-2xl bg-chef-50/70 border border-chef-200 space-y-2.5">
               <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Nome do alimento avulso"
-                  value={av.nome}
-                  onChange={(e) => editAvulso(idx, 'nome', e.target.value)}
-                  className="input-campo flex-1 font-bold"
-                />
-                <input
-                  type="number"
-                  min="0"
-                  value={av.quantidadeG}
-                  onChange={(e) => editAvulso(idx, 'quantidadeG', e.target.value)}
-                  className="input-campo w-20 text-right font-bold"
-                />
+                <input type="text" placeholder="Nome do alimento avulso" value={av.nome} onChange={(e) => editAvulso(idx, 'nome', e.target.value)} className="input-campo flex-1 font-bold" />
+                <input type="number" min="0" value={av.quantidadeG} onChange={(e) => editAvulso(idx, 'quantidadeG', e.target.value)} className="input-campo w-20 text-right font-bold" />
                 <span className="text-xs font-bold text-chef-600">g</span>
                 <button onClick={() => removerAvulso(idx)} className="text-tomato p-1">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
-
               <div>
-                <p className="text-[11px] font-bold text-chef-700 mb-1">
-                  Frequência ({(av.diasSemana || []).length}x na semana):
-                </p>
+                <p className="text-[11px] font-bold text-chef-700 mb-1">Frequência ({(av.diasSemana || []).length}x na semana):</p>
                 <div className="grid grid-cols-7 gap-1">
                   {DIAS_SEMANA.map((d) => {
                     const marcado = (av.diasSemana || []).includes(d.id);
@@ -1163,9 +977,7 @@ function EtapaSuplementosAvulsos({
                         type="button"
                         onClick={() => toggleDiaAvulso(idx, d.id)}
                         className={`py-1.5 rounded-lg text-[11px] font-bold border ${
-                          marcado
-                            ? 'bg-chef-500 text-white border-chef-500'
-                            : 'bg-white text-chef-600 border-chef-200'
+                          marcado ? 'bg-chef-500 text-white border-chef-500' : 'bg-white text-chef-600 border-chef-200'
                         }`}
                       >
                         {d.label}
@@ -1179,7 +991,6 @@ function EtapaSuplementosAvulsos({
         </div>
       </CardSecao>
 
-      {/* OBSERVAÇÕES */}
       <CardSecao titulo="Observações e Modo de Preparo">
         <textarea
           rows={3}
@@ -1210,29 +1021,16 @@ function EtapaSuplementosAvulsos({
 /* =========================================================
    ETAPA 5: TABELA NUTRICIONAL & EXPORTAÇÃO
 ========================================================= */
-function EtapaResumoExportar({
-  evento,
-  resumoAnimais,
-  comparativo,
-  analiseSups,
-  tabelaNutricional,
-  exportando,
-  onExportar
-}) {
+function EtapaResumoExportar({ resumoAnimais, comparativo, tabelaNutricional, exportando, onExportar }) {
   return (
     <div className="space-y-4">
-      {/* Status do Balanceamento */}
       <CardSecao titulo="Conferência dos Grupos">
         <div className="space-y-1.5">
           {comparativo.grupos.map((g) => (
             <div key={g.categoria} className="flex items-center justify-between text-xs py-1 border-b border-chef-50 last:border-0">
-              <span className="font-semibold text-chef-800">
-                {g.label} ({g.percentual}%)
-              </span>
+              <span className="font-semibold text-chef-800">{g.label} ({g.percentual}%)</span>
               <div className="flex items-center gap-2">
-                <span className="text-chef-600">
-                  {g.inseridoG.toFixed(0)}g / {g.metaG.toFixed(0)}g
-                </span>
+                <span className="text-chef-600">{g.inseridoG.toFixed(0)}g / {g.metaG.toFixed(0)}g</span>
                 <BadgeSaldo status={g.status} diff={g.absDiferencaG} />
               </div>
             </div>
@@ -1240,7 +1038,6 @@ function EtapaResumoExportar({
         </div>
       </CardSecao>
 
-      {/* Tabela Nutricional */}
       <CardSecao titulo="Tabela Nutricional Calculada">
         {!tabelaNutricional.completa ? (
           <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2">
@@ -1249,13 +1046,11 @@ function EtapaResumoExportar({
               <span>Faltam dados nutricionais para compor a tabela completa!</span>
             </div>
             <p className="text-xs text-amber-700">
-              Complete a composição nutricional no <strong>Banco de Dados</strong> para os seguintes itens:
+              Complete a composição nutricional no <strong>Banco de Dados</strong> para:
             </p>
             <ul className="list-disc pl-5 text-xs font-semibold text-amber-900 space-y-0.5">
               {tabelaNutricional.itensSemDados.map((it, i) => (
-                <li key={i}>
-                  {it.nome} ({it.tipo})
-                </li>
+                <li key={i}>{it.nome} ({it.tipo})</li>
               ))}
             </ul>
           </div>
@@ -1264,9 +1059,9 @@ function EtapaResumoExportar({
             <p className="text-[11px] text-chef-600">
               * Valores calculados considerando comida preparada ({resumoAnimais.diasDuracao} dias) + alimentos avulsos intercalados na semana.
             </p>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto max-h-96 overflow-y-auto">
               <table className="w-full text-xs border-collapse">
-                <thead>
+                <thead className="sticky top-0">
                   <tr className="bg-chef-500 text-white">
                     <th className="text-left p-2 rounded-tl-xl">Nutriente</th>
                     <th className="text-right p-2">Refeição</th>
@@ -1280,9 +1075,9 @@ function EtapaResumoExportar({
                       <td className="p-2 font-bold text-chef-900">
                         {l.label} <span className="font-normal text-chef-500">({l.unidade})</span>
                       </td>
-                      <td className="p-2 text-right">{l.porRefeicao.toFixed(1)}</td>
-                      <td className="p-2 text-right font-semibold">{l.diaria.toFixed(1)}</td>
-                      <td className="p-2 text-right font-bold text-chef-700">{l.semanal.toFixed(1)}</td>
+                      <td className="p-2 text-right">{l.porRefeicao.toFixed(2)}</td>
+                      <td className="p-2 text-right font-semibold">{l.diaria.toFixed(2)}</td>
+                      <td className="p-2 text-right font-bold text-chef-700">{l.semanal.toFixed(2)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1291,7 +1086,6 @@ function EtapaResumoExportar({
           </div>
         )}
 
-        {/* Substâncias dos Suplementos */}
         {tabelaNutricional.substanciasSuplementos.length > 0 && (
           <div className="mt-4 pt-3 border-t border-chef-100">
             <h4 className="text-xs font-bold text-chef-800 mb-2">Substâncias dos Suplementos (Rótulo)</h4>
@@ -1308,9 +1102,7 @@ function EtapaResumoExportar({
                 <tbody>
                   {tabelaNutricional.substanciasSuplementos.map((s, idx) => (
                     <tr key={idx} className="border-b border-chef-50">
-                      <td className="p-2 font-semibold">
-                        {s.nome} ({s.unidade})
-                      </td>
+                      <td className="p-2 font-semibold">{s.nome} ({s.unidade})</td>
                       <td className="p-2 text-right">{s.porRefeicao.toFixed(2)}</td>
                       <td className="p-2 text-right">{s.diaria.toFixed(2)}</td>
                       <td className="p-2 text-right font-semibold">{s.semanal.toFixed(2)}</td>
@@ -1323,35 +1115,17 @@ function EtapaResumoExportar({
         )}
       </CardSecao>
 
-      {/* Exportação */}
       <CardSecao titulo="Exportar Cardápio Completo">
         <div className="grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            disabled={!!exportando}
-            onClick={() => onExportar('pdf')}
-            className="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-tomato/10 text-tomato border border-tomato/30 font-bold text-xs active:scale-95 transition"
-          >
+          <button type="button" disabled={!!exportando} onClick={() => onExportar('pdf')} className="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-tomato/10 text-tomato border border-tomato/30 font-bold text-xs active:scale-95 transition">
             <FileText className="w-5 h-5" />
             {exportando === 'pdf' ? 'Gerando...' : 'Exportar PDF'}
           </button>
-
-          <button
-            type="button"
-            disabled={!!exportando}
-            onClick={() => onExportar('docx')}
-            className="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-sky-50 text-sky-700 border border-sky-200 font-bold text-xs active:scale-95 transition"
-          >
+          <button type="button" disabled={!!exportando} onClick={() => onExportar('docx')} className="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-sky-50 text-sky-700 border border-sky-200 font-bold text-xs active:scale-95 transition">
             <FileType className="w-5 h-5" />
             {exportando === 'docx' ? 'Gerando...' : 'Exportar DOCX'}
           </button>
-
-          <button
-            type="button"
-            disabled={!!exportando}
-            onClick={() => onExportar('xlsx')}
-            className="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-emerald-50 text-broccoli border border-emerald-200 font-bold text-xs active:scale-95 transition"
-          >
+          <button type="button" disabled={!!exportando} onClick={() => onExportar('xlsx')} className="flex flex-col items-center justify-center gap-1 py-3 px-2 rounded-2xl bg-emerald-50 text-broccoli border border-emerald-200 font-bold text-xs active:scale-95 transition">
             <FileSpreadsheet className="w-5 h-5" />
             {exportando === 'xlsx' ? 'Gerando...' : 'Exportar XLSX'}
           </button>
@@ -1361,9 +1135,6 @@ function EtapaResumoExportar({
   );
 }
 
-/* =========================================================
-   COMPONENTES AUXILIARES & MODAIS MANUAIS
-========================================================= */
 function CardSecao({ titulo, children }) {
   return (
     <div className="bg-white/95 rounded-2xl p-4 shadow-sm border border-chef-100">
@@ -1385,24 +1156,17 @@ function BadgeSaldo({ status, diff }) {
     );
   }
   if (status === 'falta') {
-    return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-tomato">
-        Faltam {diff.toFixed(1)} g
-      </span>
-    );
+    return <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-tomato">Faltam {diff.toFixed(1)} g</span>;
   }
-  return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-carrot">
-      Sobram {diff.toFixed(1)} g
-    </span>
-  );
+  return <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-carrot">Sobram {diff.toFixed(1)} g</span>;
 }
 
-function ModalIngredienteManual({ categoria, onClose, onConfirmar }) {
+function ModalIngredienteManual({ grupoCardapio, onClose, onConfirmar }) {
   const [nome, setNome] = useState('');
   const [quantidadeG, setQuantidadeG] = useState('');
+  const [categoriaTaco, setCategoriaTaco] = useState(grupoCardapio === 'vegetal' ? 'verduras' : 'carnes');
   const [salvarNoBanco, setSalvarNoBanco] = useState(true);
-  const labelCat = CATEGORIAS_INGREDIENTES.find((c) => c.id === categoria)?.label || categoria;
+  const labelCat = GRUPOS_CARDAPIO.find((c) => c.id === grupoCardapio)?.label || grupoCardapio;
 
   return (
     <div className="fixed inset-0 z-50 bg-chef-900/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -1412,7 +1176,7 @@ function ModalIngredienteManual({ categoria, onClose, onConfirmar }) {
           <button onClick={onClose}><X className="w-5 h-5 text-chef-500" /></button>
         </div>
         <div>
-          <label className="label-campo">Nome do Ingrediente *</label>
+          <label className="label-campo">Nome do Alimento *</label>
           <input type="text" value={nome} onChange={(e) => setNome(e.target.value)} className="input-campo" />
         </div>
         <div>
@@ -1423,9 +1187,19 @@ function ModalIngredienteManual({ categoria, onClose, onConfirmar }) {
           <input type="checkbox" checked={salvarNoBanco} onChange={(e) => setSalvarNoBanco(e.target.checked)} className="accent-chef-500" />
           <Database className="w-3.5 h-3.5" /> Salvar também no banco interno
         </label>
+        {salvarNoBanco && (
+          <div>
+            <label className="label-campo">Categoria TACO no Banco</label>
+            <select value={categoriaTaco} onChange={(e) => setCategoriaTaco(e.target.value)} className="input-campo text-xs">
+              {CATEGORIAS_INGREDIENTES.map((c) => (
+                <option key={c.id} value={c.id}>{c.label}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <button
           type="button"
-          onClick={() => nome.trim() && onConfirmar({ nome: nome.trim(), quantidadeG, salvarNoBanco })}
+          onClick={() => nome.trim() && onConfirmar({ nome: nome.trim(), quantidadeG, categoriaTaco, salvarNoBanco })}
           className="w-full py-2.5 bg-chef-500 text-white font-bold rounded-xl"
         >
           Adicionar ao Cardápio
@@ -1477,22 +1251,15 @@ function ModalSuplementoManual({ onClose, onConfirmar }) {
             <input type="number" step="0.1" value={sup.quantidadePorRefeicao} onChange={(e) => setSup({ ...sup, quantidadePorRefeicao: e.target.value })} className="input-campo" />
           </div>
         </div>
-
         <label className="flex items-center gap-2 text-xs font-bold text-chef-700 cursor-pointer">
           <Camera className="w-4 h-4" /> Adicionar foto do suplemento ({sup.fotos.length})
           <input type="file" accept="image/*" className="hidden" onChange={addFoto} />
         </label>
-
         <label className="flex items-center gap-2 text-xs font-semibold text-chef-700">
           <input type="checkbox" checked={salvarNoBanco} onChange={(e) => setSalvarNoBanco(e.target.checked)} className="accent-chef-500" />
           Salvar suplemento no banco interno
         </label>
-
-        <button
-          type="button"
-          onClick={() => sup.nome.trim() && onConfirmar(sup, salvarNoBanco)}
-          className="w-full py-2.5 bg-chef-500 text-white font-bold rounded-xl"
-        >
+        <button type="button" onClick={() => sup.nome.trim() && onConfirmar(sup, salvarNoBanco)} className="w-full py-2.5 bg-chef-500 text-white font-bold rounded-xl">
           Adicionar Suplemento
         </button>
       </div>
