@@ -4,7 +4,7 @@ export const APP_INFO = {
   nome: 'Meu Pet Chef',
   subtitulo: 'Cardápio & Preparo Saudável',
   autor: 'Bruno Cosme',
-  versao: '1.1.0'
+  versao: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.1'
 };
 
 export const db = new Dexie('MeuPetChefDB');
