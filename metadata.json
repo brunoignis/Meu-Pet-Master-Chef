@@ -1,0 +1,5 @@
+{
+  "name": "Meu Pet Chef",
+  "description": "Aplicativo para criação de cardápios e preparo saudável para pets com cálculos nutricionais TACO e exportação.",
+  "requestFramePermissions": []
+}

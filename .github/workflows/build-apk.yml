@@ -47,6 +47,35 @@ jobs:
       - name: Sincronizar arquivos com Android
         run: npx cap sync android
 
+      - name: Atualizar versionCode e versionName no Android
+        run: |
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const runNum = parseInt(process.env.GITHUB_RUN_NUMBER || '1', 10);
+            const versionCode = 100 + runNum;
+            const versionName = pkg.version || '1.1.0';
+            const gradlePath = 'android/app/build.gradle';
+            let gradle = fs.readFileSync(gradlePath, 'utf8');
+            gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode ' + versionCode);
+            gradle = gradle.replace(/versionName\s+\"[^\"]+\"/, 'versionName \"' + versionName + '\"');
+            fs.writeFileSync(gradlePath, gradle);
+            console.log('Android atualizado -> versionCode:', versionCode, 'versionName:', versionName);
+          "
+
+      - name: Configurar Keystore Persistente (evita conflito ao atualizar APK)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$HOME/.android/debug.keystore"
+            echo "Keystore carregado via Secret ANDROID_KEYSTORE_BASE64."
+          else
+            cp .github/debug.keystore "$HOME/.android/debug.keystore"
+            echo "Keystore persistente (.github/debug.keystore) aplicado."
+          fi
+
       - name: Compilar APK de Instalação (Debug)
         run: |
           cd android

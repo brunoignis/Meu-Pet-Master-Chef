@@ -197,7 +197,7 @@ Itens criados rapidamente como "Manual" nascem com a tabela nutricional pendente
 Não. Cada evento salvo guarda uma "fotografia" (*snapshot*) dos dados usados naquele preparo, garantindo que o histórico arquivado permaneça fiel ao que foi prescrito naquela data.
 
 **3. Como atualizo a versão do APK no meu celular sem perder meus cardápios?**
-Primeiro, faça um **Backup JSON** na aba *Ajustes* por segurança. Depois, **não desinstale** o aplicativo antigo — apenas instale o novo `.apk` por cima. O Android atualizará o app mantendo seu banco de dados intacto.
+Primeiro, faça um **Backup JSON** na aba *Ajustes* por segurança. Depois, **não desinstale** o aplicativo antigo — apenas instale o novo `.apk` por cima. O Android atualizará o app mantendo seu banco de dados intacto. *(Nota: se você estiver atualizando a partir de uma versão antiga gerada antes da correção de assinatura fixa do projeto, faça o backup JSON, desinstale a versão antiga uma única vez, instale o novo APK e restaure o backup em Ajustes; a partir daí todas as próximas atualizações funcionarão direto por cima sem conflito.)*
 
 **4. Posso misturar ingredientes puxados do banco e ingredientes digitados manualmente no mesmo cardápio?**
 Sim! Em qualquer grupo de alimento, suplemento ou alimento avulso você pode combinar itens do banco interno com itens inseridos manualmente na hora.
