@@ -25,6 +25,9 @@
   .safe-bottom {
     padding-bottom: calc(env(safe-area-inset-bottom, 8px) + 72px);
   }
+  .safe-nav {
+    padding-bottom: env(safe-area-inset-bottom, 8px);
+  }
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;

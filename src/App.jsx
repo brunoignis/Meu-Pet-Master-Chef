@@ -95,7 +95,7 @@ export default function App() {
       </main>
 
       {!editorAberto && (
-        <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-chef-200 shadow-lg">
+        <nav className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-chef-200 shadow-lg safe-nav">
           <div className="max-w-2xl mx-auto grid grid-cols-3 h-16">
             <NavBtn ativo={aba === 'eventos'} onClick={() => setAba('eventos')} icon={Utensils} label="Cardápios" />
             <NavBtn ativo={aba === 'banco'} onClick={() => setAba('banco')} icon={Database} label="Banco de Dados" />
